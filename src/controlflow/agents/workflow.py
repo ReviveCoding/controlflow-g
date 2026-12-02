@@ -310,12 +310,8 @@ class GovernedWorkflow:
             candidates = candidates.loc[~candidates["case_id"].eq(str(row.case_id))]
         terms = set(re.findall(r"[a-z0-9]+", str(row.narrative).casefold()))
         ranked = candidates.assign(similarity=candidates["_terms"].map(lambda value: len(terms & value)))
-        return (
-            ranked.sort_values(["similarity", "event_timestamp"], ascending=False)
-            .head(5)["case_id"]
-            .astype(str)
-            .tolist()
-        )
+        top_cases = ranked.sort_values(["similarity", "event_timestamp"], ascending=False).head(5)
+        return list(top_cases["case_id"].astype(str))
 
     def _authorized_transactions(self, row: pd.Series, identity: IdentityContext) -> pd.DataFrame:
         classification = self.transactions.get("classification", pd.Series(0, index=self.transactions.index)).astype(
