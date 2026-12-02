@@ -213,6 +213,8 @@ class GovernedWorkflow:
         self.state_dir = state_dir
         self.require_cuda_retrieval = require_cuda_retrieval
         self.training = training.set_index("case_id", drop=False)
+        self._training_narratives: pd.DataFrame | None = None
+        self._unit_positions: dict[Any, Any] = {}
         if identity_provider is None:
             raise ValueError("an independently provisioned identity provider is required")
         self.identity_provider = identity_provider
@@ -295,15 +297,34 @@ class GovernedWorkflow:
             raise PermissionError("authenticated session is not entitled to the case resource scope")
         return resource_scope
 
-    def _transaction_result(self, row: pd.Series, identity: IdentityContext) -> StructuredResult:
+    def _matching_cases(self, row: pd.Series, identity: IdentityContext, *, exclude_current: bool) -> list[str]:
+        if self._training_narratives is None:
+            indexed = self.training.copy()
+            indexed["_terms"] = indexed["narrative"].map(
+                lambda value: frozenset(re.findall(r"[a-z0-9]+", str(value).casefold()))
+            )
+            self._unit_positions = dict(indexed.groupby("business_unit", sort=False).indices)
+            self._training_narratives = indexed
+        candidates = self._training_narratives.iloc[self._unit_positions.get(identity.business_unit, [])]
+        if exclude_current:
+            candidates = candidates.loc[~candidates["case_id"].eq(str(row.case_id))]
+        terms = set(re.findall(r"[a-z0-9]+", str(row.narrative).casefold()))
+        ranked = candidates.assign(similarity=candidates["_terms"].map(lambda value: len(terms & value)))
+        top_cases = ranked.sort_values(["similarity", "event_timestamp"], ascending=False).head(5)
+        return list(top_cases["case_id"].astype(str))
+
+    def _authorized_transactions(self, row: pd.Series, identity: IdentityContext) -> pd.DataFrame:
         classification = self.transactions.get("classification", pd.Series(0, index=self.transactions.index)).astype(
             int
         )
-        selected = self.transactions.loc[
+        return self.transactions.loc[
             self.transactions["entity_id"].eq(str(row.entity_id))
             & (self.transactions["event_timestamp"] <= pd.Timestamp(row.event_timestamp))
             & classification.le(identity.clearance)
         ].sort_values("event_timestamp")
+
+    def _transaction_result(self, row: pd.Series, identity: IdentityContext) -> StructuredResult:
+        selected = self._authorized_transactions(row, identity)
         return StructuredResult(
             values={
                 "transaction_ids": selected.tail(20)["transaction_id"].astype(str).tolist(),
@@ -432,16 +453,9 @@ class GovernedWorkflow:
 
         def search_cases(request: CaseLookupInput) -> StructuredResult:
             require_current_case(request)
-            query_terms = set(re.findall(r"[a-z0-9]+", str(row.narrative).casefold()))
-            candidates = self.training.loc[
-                self.training["business_unit"].eq(identity.business_unit)
-                & ~self.training["case_id"].eq(str(row.case_id))
-            ].copy()
-            candidates["similarity"] = candidates["narrative"].map(
-                lambda value: len(query_terms & set(re.findall(r"[a-z0-9]+", str(value).casefold())))
+            return StructuredResult(
+                values={"matching_case_ids": self._matching_cases(row, identity, exclude_current=True)}
             )
-            identifiers = candidates.sort_values(["similarity", "event_timestamp"], ascending=False).head(5)["case_id"]
-            return StructuredResult(values={"matching_case_ids": identifiers.astype(str).tolist()})
 
         def policy_at_time(request: CaseLookupInput) -> EvidenceSearchOutput:
             require_current_case(request)
@@ -468,14 +482,7 @@ class GovernedWorkflow:
 
         def query_transactions(request: CaseLookupInput) -> StructuredResult:
             require_current_case(request)
-            classification = self.transactions.get(
-                "classification", pd.Series(0, index=self.transactions.index)
-            ).astype(int)
-            as_of = self.transactions.loc[
-                self.transactions["entity_id"].eq(str(row.entity_id))
-                & (self.transactions["event_timestamp"] <= pd.Timestamp(row.event_timestamp))
-                & classification.le(identity.clearance)
-            ].sort_values("event_timestamp")
+            as_of = self._authorized_transactions(row, identity)
             recent = as_of.tail(20)
             return StructuredResult(
                 values={
@@ -1026,19 +1033,7 @@ class GovernedWorkflow:
                     StructuredResult,
                     lambda _: StructuredResult(
                         values={
-                            "matching_case_ids": self.training.assign(
-                                similarity=self.training["narrative"].map(
-                                    lambda value: len(
-                                        set(re.findall(r"[a-z0-9]+", str(row.narrative).casefold()))
-                                        & set(re.findall(r"[a-z0-9]+", str(value).casefold()))
-                                    )
-                                )
-                            )
-                            .loc[lambda frame: frame["business_unit"].eq(identity.business_unit)]
-                            .sort_values(["similarity", "event_timestamp"], ascending=False)
-                            .head(5)["case_id"]
-                            .astype(str)
-                            .tolist(),
+                            "matching_case_ids": self._matching_cases(row, identity, exclude_current=False),
                         }
                     ),
                 ),
