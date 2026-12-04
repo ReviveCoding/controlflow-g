@@ -818,19 +818,26 @@ def run_hitl(repeats: int = 1_000) -> str:
     critical = governed.case_id.map(development.severity).eq("CRITICAL")
     rows = []
     with PhaseRun("P18", paths) as phase:
-        for error_rate in (0.0, 0.02, 0.05, 0.10):
-            samples, critical_residual = [], []
-            for repeat in range(repeats):
-                rng = np.random.default_rng(17 + repeat)
-                sampled = rng.integers(0, len(governed), len(governed))
-                current = governed.iloc[sampled]
-                errors = rng.random(len(current)) < error_rate
-                post_success = current.safe_task_completion.to_numpy().copy()
-                review_mask = current.human_review_requested.to_numpy()
-                post_success[review_mask] = ~errors[review_mask]
-                samples.append(float((~post_success).mean()))
-                critical_mask = critical.iloc[sampled].to_numpy()
-                critical_residual.append(float((~post_success[critical_mask]).mean()) if critical_mask.any() else 0.0)
+        error_rates = (0.0, 0.02, 0.05, 0.10)
+        risks = np.empty((len(error_rates), repeats))
+        critical_risks = np.empty_like(risks)
+        completed = governed.safe_task_completion.to_numpy(dtype=bool)
+        requested = governed.human_review_requested.to_numpy(dtype=bool)
+        is_critical = critical.to_numpy(dtype=bool)
+        for repeat in range(repeats):
+            rng = np.random.default_rng(17 + repeat)
+            sampled = rng.integers(0, len(governed), len(governed))
+            draws = rng.random(len(sampled))
+            failed = ~completed[sampled]
+            review_mask = requested[sampled]
+            critical_mask = is_critical[sampled]
+            reviewed_draws = draws[review_mask]
+            has_critical = critical_mask.any()
+            for index, error_rate in enumerate(error_rates):
+                failed[review_mask] = reviewed_draws < error_rate
+                risks[index, repeat] = failed.mean()
+                critical_risks[index, repeat] = failed[critical_mask].mean() if has_critical else 0.0
+        for error_rate, samples, critical_residual in zip(error_rates, risks, critical_risks, strict=True):
             rows.append(
                 {
                     "experiment_id": f"hitl-error-{error_rate:.2f}",
