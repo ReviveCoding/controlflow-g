@@ -59,7 +59,7 @@ def main() -> None:
             'uname -a; "$HOME/.venvs/controlflow-g-v2/bin/python" -c \'import json,torch,vllm; '
             'print(json.dumps({"torch":torch.__version__,"cuda_compiled":torch.version.cuda,'
             '"cuda_available":torch.cuda.is_available(),"vllm":vllm.__version__}))\'; '
-            "df -B1 /mnt/c/Users/bjw-0/Downloads/ControlFlow-G-v2; free -b",
+            "df -B1 .; free -b",
         ],
     )
     help_probe = run(

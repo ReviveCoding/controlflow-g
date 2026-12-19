@@ -99,7 +99,7 @@ print(json.dumps({"torch":torch.__version__,"cuda":torch.version.cuda,
 ';
 nvidia-smi --query-gpu=index,name,memory.total,memory.free,memory.used,driver_version \
 --format=csv,noheader,nounits;
-df -B1 /mnt/c/Users/bjw-0/Downloads/ControlFlow-G-v2;
+df -B1 .;
 free -b""",
                     ],
                     evidence_dir,
