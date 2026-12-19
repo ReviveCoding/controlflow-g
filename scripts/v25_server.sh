@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo="/mnt/c/Users/bjw-0/Downloads/ControlFlow-G-v2"
+repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 lock_dir="$repo/state/gpu.lock"
 env_dir="$HOME/.venvs/controlflow-g-v2"
 model="Qwen/Qwen3-4B-Instruct-2507"

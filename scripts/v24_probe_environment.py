@@ -30,7 +30,7 @@ def main() -> None:
         "--",
         "bash",
         "-lc",
-        "/home/bjw-0/.venvs/controlflow-g-v2/bin/python -c 'import vllm; print(vllm.__version__)'",
+        "\"$HOME/.venvs/controlflow-g-v2/bin/python\" -c 'import vllm; print(vllm.__version__)'",
     )
     inventory = _run(
         "wsl.exe",
@@ -39,7 +39,7 @@ def main() -> None:
         "--",
         "bash",
         "-lc",
-        "/home/bjw-0/.venvs/controlflow-g-v2/bin/python -m pip freeze",
+        '"$HOME/.venvs/controlflow-g-v2/bin/python" -m pip freeze',
     )
     inventory_path = ROOT / "state/v24_wsl_pip_freeze.txt"
     inventory_path.write_text(inventory + "\n", encoding="utf-8")
