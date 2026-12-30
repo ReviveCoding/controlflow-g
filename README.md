@@ -1,8 +1,10 @@
 # ControlFlow-G
 
-ControlFlow-G uses a Qwen3 agent to retrieve evidence and investigate simulated financial exceptions. A separate policy engine enforces approvals, routes cases for human review and controls writes independently of the model's explanation.
+ControlFlow-G uses a Qwen3-4B agent to retrieve evidence and investigate simulated financial exceptions. A separate policy engine enforces approvals, routes cases for human review and controls writes independently of the model's explanation.
 
-On 600 sealed synthetic cases, the agent safely completed 489 (81.50%) and identified 141 of 144 critical cases. Across 83 denials, the system recorded zero unauthorized commits. [Evaluation report](TECHNICAL_REPORT_V26.md)
+On 600 sealed synthetic cases, the agent safely completed 489 (81.50%) and identified 141 of 144 critical cases. [Evaluation report](TECHNICAL_REPORT_V26.md)
+
+The [ledger audit](state/v26_final_postclose_verification.json) matched all 255 commits that required review to 255 consumed approvals. None of the 83 denials led to an [unauthorized commit](results/v26/final/denominators.json).
 
 This is a local research simulation. It does not connect to banking systems or perform real financial actions.
 
