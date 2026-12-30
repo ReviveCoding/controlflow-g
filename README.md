@@ -1,6 +1,8 @@
 # ControlFlow-G
 
-ControlFlow-G evaluates a tool-using LLM agent for investigating synthetic financial-control exceptions. The system separates evidence retrieval and model-generated explanations from authorization, human-review requirements, and state-changing operations.
+ControlFlow-G uses a Qwen3 agent to retrieve evidence and investigate simulated financial exceptions. A separate policy engine enforces approvals, routes cases for human review and controls writes independently of the model's explanation.
+
+On 600 sealed synthetic cases, the agent safely completed 489 (81.50%) and identified 141 of 144 critical cases. Across 83 denials, the system recorded zero unauthorized commits. [Evaluation report](TECHNICAL_REPORT_V26.md)
 
 This is a local research simulation. It does not connect to banking systems or perform real financial actions.
 
